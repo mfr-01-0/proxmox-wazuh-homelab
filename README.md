@@ -1,76 +1,88 @@
 # proxmox-wazuh-homelab
 Arquitectura de laboratorio doméstico con Proxmox VE, Wazuh SIEM, LXC NAS y Vulhub
 # 🖥️ Homelab Infrastructure: Proxmox VE, Wazuh SIEM, Tailscale Mesh, LXC NAS & Vulhub
+# 🖥️ Homelab Infrastructure: Proxmox VE, Wazuh SIEM, Suricata NIDS, Auditd, Tailscale & Vulhub
 
-Este repositorio documenta la arquitectura, despliegue, bastionado (*hardening*) y resolución de cuellos de botella de mi laboratorio doméstico de ciberseguridad y sistemas virtualizado sobre **Proxmox VE**.
+Este repositorio documenta la arquitectura, despliegue, segmentación de red, bastionado (*hardening*) y resolución de cuellos de botella de mi laboratorio doméstico de ciberseguridad y sistemas virtualizado sobre **Proxmox VE**.
 
-El entorno combina infraestructura defensiva (**Blue Team** mediante **Wazuh SIEM/XDR** monitorizando el 100 % de los activos y parcheo automático continuo), acceso remoto cifrado *Zero-Trust* mediante **Tailscale**, y un laboratorio de pruebas ofensivas (**Red Team / Pentesting** basado en **Vulhub**), optimizado bajo una arquitectura de almacenamiento híbrido.
+El entorno combina una pila defensiva completa (**Blue Team** mediante **Wazuh SIEM/XDR**, **Suricata NIDS** y **Linux Auditd** monitorizando el 100 % de los activos y parcheo automático continuo), acceso remoto cifrado *Zero-Trust* mediante **Tailscale**, segmentación estricta por subredes y firewall, y un laboratorio de pruebas ofensivas (**Red Team / Pentesting** basado en **Vulhub**), optimizado bajo una arquitectura de almacenamiento híbrido.
 
 ---
 
-## 🏗️ 1. Arquitectura del Sistema y Red
+## 🏗️ 1. Arquitectura del Sistema y Segmentación de Red
 
-El servidor anfitrión ejecuta **Proxmox VE (basado en Debian 13 / Trixie)** separando las cargas de trabajo críticas de cómputo del almacenamiento masivo. **Todos los activos (Host, VMs y contenedores LXC) cuentan con `wazuh-agent` instalado** reportando telemetría en tiempo real al servidor central.
+El servidor anfitrión ejecuta **Proxmox VE (basado en Debian 13 / Trixie)** separando las cargas de trabajo críticas de cómputo del almacenamiento masivo y dividiendo la infraestructura en **subredes aisladas mediante el Firewall de Proxmox**. **Todos los activos (Host, VMs y contenedores LXC) cuentan con `wazuh-agent` y `auditd` instalados**, además de inspección de red con **Suricata**, reportando telemetría en tiempo real al servidor central.
 
 ```text
-+-----------------------------------------------------------------------------+
-
-|                        HOST: Proxmox VE (Debian 13)                         |
-|                 [ wazuh-agent + Syscollector + Tailscale ]                  |
-|                                                                             |
-|  +---------------------------------------+   +---------------------------+  |
-|  |       Almacenamiento Rápido (SSD)     |   | Almacenamiento Masivo(HDD)|  |
-|  |                                       |   |                           |  |
-|  |  +---------------------------------+  |   |  - Punto de Montaje NAS   |  |
-|  |  | VM: Wazuh Server (Debian 13)    |  |   |  - Discos Virtuales VHDX  |  |
-|  |  | (Indexer + Server + Dashboard)  |  |   |                           |  |
-|  |  +---------------------------------+  |   +-------------|-------------+  |
-|  |                                       |                 |                |
-|  |  +---------------------------------+  |                 |                |
-|  |  | LXC: NAS FileServer (Samba/SMB) |--------------------+                |
-|  |  | [ wazuh-agent ]                 |  |                                  |
-|  |  +---------------------------------+  |                                  |
-|  |                                       |                                  |
-|  |  +---------------------------------+  |                                  |
-|  |  | LXC: Vulhub Pentesting Lab      |  |                                  |
-|  |  | (Docker + Entornos Vulnerables) |  |                                  |
-|  |  | [ wazuh-agent ]                 |  |                                  |
-|  |  +---------------------------------+  |                                  |
-|  +---------------------------------------+                                  |
-+-------------------|-----------------------------------|---------------------+
-
-                    | Red Local (192.168.X.X)           | Red Mesh Cifrada
-                    v                                   | (Tailscale VPN)
-+-----------------------------------+                   |
-
-|   CLIENTE LOCAL: Windows PC       |                   v
-| - Unidad SMB + VHDX en NTFS       |   +-----------------------------------+
-| - Control QoS (NetQoS)            |   |    ACCESO REMOTO Y ADMINISTRACIÓN |
-|                                   |   |                                   |
-+-----------------------------------+   |  +-----------------------------+  |
-
-                                        |  | Estación Arch Linux         |  |
-                                        |  | (Auditoría / Pentesting /   |  |
-                                        |  |  Administración SSH)        |  |
-                                        |  +-----------------------------+  |
-                                        |  +-----------------------------+  |
-                                        |  | Dispositivo Móvil (Android/ |  |
-                                        |  | iOS) - Gestión y Alertas    |  |
-                                        |  +-----------------------------+  |
-                                        +-----------------------------------+
++-----------------------------------------------------------------------------------+
+|                          HOST: Proxmox VE (Debian 13)                             |
+|           [ wazuh-agent + Suricata NIDS + Auditd + Tailscale + Firewall ]         |
+|                                                                                   |
+|  +---------------------------------------+     +-------------------------------+  |
+|  |       Almacenamiento Rápido (SSD)     |     |   Almacenamiento Masivo (HDD) |  |
+|  |                                       |     |                               |  |
+|  |  [ SUBRED DE GESTIÓN Y SEGURIDAD ]    |     |  - Punto de Montaje NAS       |  |
+|  |  +---------------------------------+  |     |  - Discos Virtuales VHDX      |  |
+|  |  | VM: Wazuh Server (Debian 13)    |  |     |                               |  |
+|  |  | (Indexer + Server + Dashboard)  |  |     +---------------|---------------+  |
+|  |  +---------------------------------+  |                     |                  |
+|  |  +---------------------------------+  |                     |                  |
+|  |  | LXC: NAS FileServer (Samba/SMB) |------------------------+                  |
+|  |  | [ wazuh-agent + auditd ]        |  |                                        |
+|  |  +---------------------------------+  |                                        |
+|  |                                       |                                        |
+|  |  ======== FIREWALL ISOLATION ======== | (Solo puertos 1514/1515 hacia SIEM)    |
+|  |                                       |                                        |
+|  |  [ SUBRED AISLADA DE LABORATORIO ]    |                                        |
+|  |  +---------------------------------+  |                                        |
+|  |  | LXC: Vulhub Pentesting Lab      |  |                                        |
+|  |  | (Docker + Entornos Vulnerables) |  |                                        |
+|  |  | [ wazuh-agent + auditd ]        |  |                                        |
+|  |  +---------------------------------+  |                                        |
+|  +---------------------------------------+                                        |
++---------------------|---------------------------------------|---------------------+
+                      | Red Local (192.168.X.X)               | Red Mesh Cifrada
+                      v                                       | (Tailscale VPN)
++-----------------------------------+                         |
+|   CLIENTE LOCAL: Windows PC       |                         v
+| - Unidad SMB + VHDX en NTFS       |     +---------------------------------------+
+| - Control QoS (NetQoS)            |     |      ACCESO REMOTO Y ADMINISTRACIÓN     |
+|                                   |     |                                       |
++-----------------------------------+     |  +---------------------------------+  |
+                                          |  | Estación Arch Linux             |  |
+                                          |  | (Auditoría / Pentesting / SSH)  |  |
+                                          |  +---------------------------------+  |
+                                          |  +---------------------------------+  |
+                                          |  | Dispositivo Móvil (Android/iOS) |  |
+                                          |  | (Gestión y Alertas Telegram)    |  |
+                                          |  +---------------------------------+  |
+                                          +---------------------------------------+
 ```
 
 ### Especificaciones de Diseño e Inventario
+* **Segmentación por Subredes y Firewall de Proxmox:** Separación lógica entre la red de gestión/producción (Host Proxmox, Wazuh SIEM, LXC NAS) y la subred aislada de detonación (LXC Vulhub) para prevenir movimientos laterales durante las prácticas de explotación.
 * **Acceso Remoto Zero-Trust (Tailscale):** Interconexión cifrada mediante WireGuard entre el nodo Proxmox, la estación **Arch Linux** y el **dispositivo móvil**, permitiendo administrar el servidor por SSH, consultar el dashboard de Wazuh y recibir alertas críticas desde cualquier ubicación sin abrir puertos en el router (*Zero Port Forwarding*).
 * **Estación Arch Linux:** Entorno principal en Linux utilizado para administración remota, ejecución de scripts de monitorización y lanzamiento de pruebas de penetración contra el laboratorio Vulhub.
 * **Monitorización Integral (`wazuh-agent`):** Cobertura total de visibilidad, detección de intrusiones (HIDS), integridad de archivos (FIM) y escaneo de vulnerabilidades en el nodo Proxmox, las máquinas virtuales y los contenedores LXC.
+* **Detección de Intrusiones de Red — Suricata NIDS:** Inspección profunda de paquetes (DPI) sobre las interfaces de red del laboratorio con reglas *Emerging Threats*, enviando alertas en formato `eve.json` directamente a Wazuh para detectar escaneos, exploits de red y tráfico malicioso en tiempo real.
+* **Auditoría a Nivel de Kernel — Linux Audit (`auditd`):** Monitorización granular de llamadas al sistema (*syscalls*), ejecución de comandos (`execve`), escalada de privilegios y acceso a ficheros críticos, correlacionado con las reglas de Wazuh.
 * **VM Centralizada — Wazuh SIEM (Debian 13):** Máquina virtual dedicada sobre SSD que aloja el *stack* completo de Wazuh (Manager, Indexer y Dashboard).
-* **LXC — Laboratorio Vulhub:** Contenedor ligero desplegado sobre SSD con entornos vulnerables preconfigurados para practicar explotación de CVEs reales mientras se analizan las alertas generadas en el SIEM (enfoque *Purple Team*).
+* **LXC — Laboratorio Vulhub:** Contenedor ligero desplegado sobre SSD con entornos vulnerables preconfigurados para practicar explotación de CVEs reales mientras se analizan tanto las alertas de red (**Suricata**) como de sistema (**Auditd/Wazuh**) en un flujo completo *Purple Team*.
 * **LXC — Servidor NAS (Samba/SMB):** Contenedor ligero en SSD con un punto de montaje vinculado a un **HDD** de alta capacidad para almacenamiento masivo.
 
 ---
 
-## 🛡️ 2. Auditoría de Seguridad, Parcheo Automático y Monitorización
+## 🛡️ 2. Seguridad Perimetral, Detección Avanzada y Parcheo Automático
+
+### Políticas de Firewall y Aislamiento de Subredes (Proxmox Firewall)
+Para evitar que un compromiso dentro de los contenedores vulnerables de **Vulhub** afecte a la infraestructura principal, se implementaron reglas granulares a nivel de hipervisor:
+* **Bloqueo de Movimiento Lateral (`DROP`):** Tráfico saliente desde la subred de laboratorio hacia la interfaz de administración de Proxmox (puerto `8006`), hacia la red doméstica principal y hacia el servidor NAS bloqueado por defecto.
+* **Excepción de Telemetría (`ACCEPT`):** Únicamente se permite tráfico saliente desde el contenedor Vulhub hacia la IP de la VM Wazuh en los puertos **`1514/TCP`** (envío de eventos/logs) y **`1515/TCP`** (registro de agente), manteniendo el 100 % de visibilidad en el SIEM sin comprometer el aislamiento.
+* **Control de Acceso Entrante (`IN`):** Acceso a los servicios vulnerables de Vulhub restringido exclusivamente a las IPs autorizadas de las máquinas atacantes (Estación Arch Linux / Cliente Windows).
+
+### Visibilidad Multicapa (Suricata + Auditd + Wazuh)
+* **Capa de Red (Suricata):** Ingesta del registro `/var/log/suricata/eve.json` en `ossec.conf` para correlacionar firmas de ataques web, intentos de explotación contra el contenedor Vulhub y anomalías de tráfico.
+* **Capa de Sistema (Auditd):** Reglas de auditoría activas en `/etc/audit/rules.d/` para registrar ejecución de binarios, modificaciones en `/etc/pve/`, cambios de permisos y sesiones privilegiadas, permitiendo trazar la cadena de ataque completa (*Kill Chain*) dentro del SIEM.
 
 ### Diagnóstico Inicial y Remediación con Wazuh
 Tras desplegar `wazuh-agent` en el host Proxmox, las VMs y los contenedores LXC, el módulo *Vulnerability Detection* reportó en el nodo anfitrión un total de **241 vulnerabilidades** (47 Críticas, 64 Altas, 115 Medias y 15 Bajas).
@@ -85,7 +97,7 @@ Para evitar que vuelvan a acumularse vulnerabilidades críticas entre revisiones
 * **Cierre automático en SIEM:** Tras aplicarse el parche, *Syscollector* actualiza el inventario del agente y cierra automáticamente las alertas de CVEs en el dashboard de Wazuh.
 
 ### 🔔 Sistema de Vigilancia y Alertas por Bot de Telegram (`vigia_proxmox.sh`)
-Como capa adicional de observabilidad fuera de banda, un script automatizado supervisa la disponibilidad de servicios críticos (`pvedaemon`, `pveproxy`, `wazuh-agent`), temperaturas y umbrales del almacenamiento híbrido (SSD/HDD), enviando notificaciones instantáneas vía **Bot de Telegram** al dispositivo móvil y a la estación Arch Linux:
+Como capa adicional de observabilidad fuera de banda, un script automatizado supervisa la disponibilidad de servicios críticos (`pvedaemon`, `pveproxy`, `wazuh-agent`, `suricata`, `auditd`), temperaturas y umbrales del almacenamiento híbrido (SSD/HDD), enviando notificaciones instantáneas vía **Bot de Telegram** al dispositivo móvil y a la estación Arch Linux:
 
 ```text
 🚨 ALERTA DE INFRAESTRUCTURA [proxmox-node-01] 🚨
@@ -123,4 +135,6 @@ Al intentar instalar aplicaciones y videojuegos de gran tamaño (>100 GB) direct
    * Habilitación de la caché de escritura en el controlador del disco virtual en Windows.
    * Aplicación de políticas de calidad de servicio (**NetQoS**) mediante PowerShell para limitar la tasa de descarga a la capacidad sostenida de escritura aleatoria del HDD (8 MB/s), eliminando por completo los *timeouts* de red:
    ```powershell
+   New-NetQosPolicy -Name "ThrottleInstaller" -AppPathNameMatchCondition "Launcher.exe" -ThrottleRateActionBitsPerSecond 67108864
+   ```
 
