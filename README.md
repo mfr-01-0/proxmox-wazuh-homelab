@@ -1,7 +1,6 @@
 # proxmox-wazuh-homelab
 Arquitectura de laboratorio doméstico con Proxmox VE, Wazuh SIEM, LXC NAS y Vulhub
 # 🖥️ Homelab Infrastructure: Proxmox VE, Wazuh SIEM, Tailscale Mesh, LXC NAS & Vulhub
-# 🖥️ Homelab Infrastructure: Proxmox VE, Wazuh SIEM, Suricata NIDS, Auditd, Tailscale & Vulhub
 
 Este repositorio documenta la arquitectura, despliegue, segmentación de red, bastionado (*hardening*) y resolución de cuellos de botella de mi laboratorio doméstico de ciberseguridad y sistemas virtualizado sobre **Proxmox VE**.
 
