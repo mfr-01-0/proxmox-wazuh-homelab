@@ -116,15 +116,26 @@ Como capa adicional de observabilidad fuera de banda, un script automatizado sup
 > ```
 
 
-### 2. Alerta de Salud e Infraestructura (`vigia_proxmox.sh`)
+### 2. Alerta de Infraestructura, LXC/VMs y Recursos (`vigia_proxmox.sh`)
 
 > 🚨 **ALERTA DE INFRAESTRUCTURA** (`legion-proxmox`)  
-> 📅 **Fecha:** `2027-01-01 20:08:00`  
+> 📅 **Fecha:** `2027-01-01 20:21:00`  
 >  
-> **Incidencias detectadas:**  
-> - ⚠️ Memoria RAM al **92%** (Umbral: 90%)  
-> - 🔥 Temperatura CPU elevada: **83°C** (Umbral: 80°C)
+> **Nuevas incidencias detectadas:**  
+> - 🛑 LXC detenido/apagado: `wazuh-siem` (ID: `100` | Estado: `stopped`)  
+> - 🔄 LXC reiniciado recientemente: `lxc-nas` (ID: `101` | Activo hace `45s`)  
+> - ⚠️ Memoria RAM al **92%** (Umbral: 90%)
 
+---
+
+### 3. Notificación Automática de Recuperación (`vigia_proxmox.sh`)
+
+> ✅ **INCIDENCIA RESUELTA** (`legion-proxmox`)  
+> 📅 **Fecha:** `2027-01-01 20:26:00`  
+>  
+> **Servicios/recursos recuperados:**  
+> - 🟢 LXC encendido de nuevo: `wazuh-siem` (ID: `100`)  
+> - ✅ Memoria RAM normalizada (**68%**)
 ---
 
 ## ⚙️ 3. Troubleshooting: Almacenamiento de Aplicaciones Pesadas en NAS (SMB + VHDX)
