@@ -111,6 +111,7 @@ Al intentar instalar aplicaciones y videojuegos de gran tamaño (>100 GB) direct
 
 ---
 **Ejemplo del bot de telegram**
+---
 🚨 ALERTA DE INFRAESTRUCTURA [proxmox-node-01] 🚨
 📅 Fecha: 2027-01-01 00:45:00
 
