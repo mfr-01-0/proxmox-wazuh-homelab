@@ -122,7 +122,7 @@ Como capa adicional de observabilidad fuera de banda, un script automatizado sup
 > 📅 **Fecha:** `2027-01-01 20:21:00`  
 >  
 > **Nuevas incidencias detectadas:**  
-> - 🛑 LXC detenido/apagado: `wazuh-siem` (ID: `100` | Estado: `stopped`)  
+> - 🛑 vm detenido/apagado: `wazuh-siem` (ID: `100` | Estado: `stopped`)  
 > - 🔄 LXC reiniciado recientemente: `lxc-nas` (ID: `101` | Activo hace `45s`)  
 > - ⚠️ Memoria RAM al **92%** (Umbral: 90%)
 
@@ -134,7 +134,7 @@ Como capa adicional de observabilidad fuera de banda, un script automatizado sup
 > 📅 **Fecha:** `2027-01-01 20:26:00`  
 >  
 > **Servicios/recursos recuperados:**  
-> - 🟢 LXC encendido de nuevo: `wazuh-siem` (ID: `100`)  
+> - 🟢 VM encendido de nuevo: `wazuh-siem` (ID: `100`)  
 > - ✅ Memoria RAM normalizada (**68%**)
 ---
 
