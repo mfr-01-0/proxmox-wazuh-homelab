@@ -101,7 +101,7 @@ Como capa adicional de observabilidad fuera de banda, un script automatizado sup
 ### 1. Alerta de Integridad de Archivos (Wazuh SIEM - `custom-telegram`)
 
 > 🚨 **ALERTA WAZUH SIEM**  
-> 💻 **Máquina:** `legion-proxmox`  
+> 💻 **Máquina:** `nodo-proxmox`  
 > ⚠️ **Nivel:** `7` | **Regla:** `550`  
 > 🌐 **IP Origen:** `192.168.0.200`  
 > 📋 **Detalle:** Integrity checksum changed.  
@@ -118,7 +118,7 @@ Como capa adicional de observabilidad fuera de banda, un script automatizado sup
 
 ### 2. Alerta de Infraestructura, LXC/VMs y Recursos (`vigia_proxmox.sh`)
 
-> 🚨 **ALERTA DE INFRAESTRUCTURA** (`legion-proxmox`)  
+> 🚨 **ALERTA DE INFRAESTRUCTURA** (`nodo-proxmox`)  
 > 📅 **Fecha:** `2027-01-01 20:21:00`  
 >  
 > **Nuevas incidencias detectadas:**  
@@ -130,7 +130,7 @@ Como capa adicional de observabilidad fuera de banda, un script automatizado sup
 
 ### 3. Notificación Automática de Recuperación (`vigia_proxmox.sh`)
 
-> ✅ **INCIDENCIA RESUELTA** (`legion-proxmox`)  
+> ✅ **INCIDENCIA RESUELTA** (`nodo-proxmox`)  
 > 📅 **Fecha:** `2027-01-01 20:26:00`  
 >  
 > **Servicios/recursos recuperados:**  
