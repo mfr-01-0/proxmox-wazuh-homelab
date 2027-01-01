@@ -2,8 +2,8 @@
 # ==============================================================================
 # Script: vigia_proxmox.sh
 # Ubicación: /usr/local/bin/vigia_proxmox.sh (en el nodo principal Proxmox)
-# Descripción: Monitorización integral de Proxmox VE con memoria de estado
-#              (evita alertas repetidas cada 5 min y notifica recuperaciones).
+# Descripción: Monitorización integral de Proxmox VE con memoria de estado,
+#              detección real de reinicios en LXC/VMs y alertas en español.
 # ==============================================================================
 
 # --- CONFIGURACIÓN DE CREDENCIALES Y NODO ---
@@ -104,13 +104,18 @@ for CTID in "${LXC_CRITICOS[@]}"; do
 
     if [ "$ESTADO_CT" = "running" ]; then
         evaluar_estado "LXC_${CTID}" "OK" "" "🟢 LXC encendido de nuevo: \`$NOMBRE_CT\` (ID: \`$CTID\`)"
-        UPTIME_CT=$(pct exec "$CTID" -- awk '{print int($1)}' /proc/uptime 2>/dev/null)
-        if [ -n "$UPTIME_CT" ] && [ "$UPTIME_CT" -lt "$MIN_UPTIME_SEG" ]; then
-            CLAVE_CT_BOOT="BOOT_LXC_${CTID}_$(date +%Y%m%d%H)"
-            if ! grep -qxF "$CLAVE_CT_BOOT" "$STATE_FILE"; then
-                sed -i "/^BOOT_LXC_${CTID}_/d" "$STATE_FILE"
-                echo "$CLAVE_CT_BOOT" >> "$STATE_FILE"
-                ALERTAS_NUEVAS+="- 🔄 LXC reiniciado recientemente: \`$NOMBRE_CT\` (ID: \`$CTID\` | Activo hace \`${UPTIME_CT}s\`)\n"
+        
+        # Obtiene el PID principal del contenedor para calcular su tiempo real encendido
+        PID_CT=$(lxc-info -n "$CTID" -p -H 2>/dev/null)
+        if [ -n "$PID_CT" ] && [ -d "/proc/$PID_CT" ]; then
+            UPTIME_CT=$(ps -o etimes= -p "$PID_CT" | tr -d ' ')
+            if [ -n "$UPTIME_CT" ] && [ "$UPTIME_CT" -lt "$MIN_UPTIME_SEG" ]; then
+                CLAVE_CT_BOOT="BOOT_LXC_${CTID}_${PID_CT}"
+                if ! grep -qxF "$CLAVE_CT_BOOT" "$STATE_FILE"; then
+                    sed -i "/^BOOT_LXC_${CTID}_/d" "$STATE_FILE"
+                    echo "$CLAVE_CT_BOOT" >> "$STATE_FILE"
+                    ALERTAS_NUEVAS+="- 🔄 LXC iniciado/reiniciado: \`$NOMBRE_CT\` (ID: \`$CTID\` | Activo hace \`${UPTIME_CT}s\`)\n"
+                fi
             fi
         fi
     else
@@ -127,6 +132,20 @@ for VMID in "${VMS_CRITICAS[@]}"; do
 
     if [ "$ESTADO_VM" = "running" ]; then
         evaluar_estado "VM_${VMID}" "OK" "" "🟢 VM encendida de nuevo: \`$NOMBRE_VM\` (ID: \`$VMID\`)"
+        
+        # Obtiene el PID del proceso QEMU/KVM de la VM para detectar reinicios recientes
+        PID_VM=$(cat "/var/run/qemu-server/${VMID}.pid" 2>/dev/null)
+        if [ -n "$PID_VM" ] && [ -d "/proc/$PID_VM" ]; then
+            UPTIME_VM=$(ps -o etimes= -p "$PID_VM" | tr -d ' ')
+            if [ -n "$UPTIME_VM" ] && [ "$UPTIME_VM" -lt "$MIN_UPTIME_SEG" ]; then
+                CLAVE_VM_BOOT="BOOT_VM_${VMID}_${PID_VM}"
+                if ! grep -qxF "$CLAVE_VM_BOOT" "$STATE_FILE"; then
+                    sed -i "/^BOOT_VM_${VMID}_/d" "$STATE_FILE"
+                    echo "$CLAVE_VM_BOOT" >> "$STATE_FILE"
+                    ALERTAS_NUEVAS+="- 🔄 VM iniciada/reiniciada: \`$NOMBRE_VM\` (ID: \`$VMID\` | Activa hace \`${UPTIME_VM}s\`)\n"
+                fi
+            fi
+        fi
     else
         ESTADO_TXT=$(traducir_estado "$ESTADO_VM")
         evaluar_estado "VM_${VMID}" "FAIL" "🛑 VM detenida/apagada: \`$NOMBRE_VM\` (ID: \`$VMID\` | Estado: \`$ESTADO_TXT\`)" ""
