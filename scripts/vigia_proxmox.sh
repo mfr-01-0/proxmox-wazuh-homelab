@@ -20,8 +20,8 @@ STATE_FILE="/var/tmp/vigia_proxmox.state"
 touch "$STATE_FILE"
 
 # --- LISTAS DE INSTANCIAS CRÍTICAS A SUPERVISAR (IDs de Proxmox) ---
-LXC_CRITICOS=(100 101)               # IDs de contenedores LXC críticos (ej. wazuh-siem, lxc-nas)
-VMS_CRITICAS=()                      # IDs de máquinas virtuales QEMU/KVM críticas (dejar vacío si no hay)
+LXC_CRITICOS=(102 103)               # IDs de contenedores LXC (102: lxc-nas, 103: vulhub)
+VMS_CRITICAS=(101)                   # IDs de máquinas virtuales QEMU/KVM (101: wazuh-siem)
 
 # --- UMBRALES DE ALERTA ---
 MAX_DISK_SSD=85                      # Porcentaje máximo de uso en disco raíz (SSD)
@@ -31,7 +31,7 @@ MAX_TEMP_C=80                        # Temperatura máxima permitida en CPU (°C
 MIN_UPTIME_SEG=600                   # Tiempo mínimo encendido (600s = 10 min) para alertar de reinicio
 
 # --- FUNCIÓN DE ENVÍO DE MENSAJES A TELEGRAM ---
-enviar_telegram() {
+enviar_alerta() {
     local MENSAJE
     MENSAJE=$(printf "%b" "$1")
     curl -s -X POST "$URL_TG" \
@@ -40,11 +40,21 @@ enviar_telegram() {
         --data-urlencode "text=$MENSAJE" > /dev/null
 }
 
+# --- TRADUCCIÓN DE ESTADOS DE PROXMOX AL ESPAÑOL ---
+traducir_estado() {
+    case "$1" in
+        running)   echo "en ejecución" ;;
+        stopped)   echo "detenido / apagado" ;;
+        paused)    echo "pausado" ;;
+        suspended) echo "suspendido" ;;
+        *)         echo "${1:-no encontrado}" ;;
+    esac
+}
+
 # --- GESTOR DE MEMORIA DE ESTADO ---
 ALERTAS_NUEVAS=""
 RECUPERACIONES=""
 
-# Evalúa una condición por clave única (CLAVE, ESTADO_ACTUAL ["OK"|"FAIL"], TEXTO_FALLO, TEXTO_OK)
 evaluar_estado() {
     local CLAVE="$1"
     local ESTADO="$2"
@@ -52,13 +62,11 @@ evaluar_estado() {
     local MSG_OK="$4"
 
     if [ "$ESTADO" = "FAIL" ]; then
-        # Solo alerta si esta clave NO estaba ya registrada como caída
         if ! grep -qxF "$CLAVE" "$STATE_FILE"; then
             echo "$CLAVE" >> "$STATE_FILE"
             ALERTAS_NUEVAS+="- ${MSG_FALLO}\n"
         fi
     else
-        # Si estaba registrada como caída y ahora está OK, limpia el estado y notifica recuperación
         if grep -qxF "$CLAVE" "$STATE_FILE"; then
             sed -i "\|^${CLAVE}$|d" "$STATE_FILE"
             RECUPERACIONES+="- ${MSG_OK}\n"
@@ -72,7 +80,6 @@ BOOT_ID_NODO=$(who -b | awk '{print $3"_"$4}')
 if [ "$UPTIME_NODO" -lt "$MIN_UPTIME_SEG" ]; then
     CLAVE_BOOT="BOOT_NODO_${BOOT_ID_NODO}"
     if ! grep -qxF "$CLAVE_BOOT" "$STATE_FILE"; then
-        # Limpia marcas de reinicios anteriores y guarda la actual
         sed -i '/^BOOT_NODO_/d' "$STATE_FILE"
         echo "$CLAVE_BOOT" >> "$STATE_FILE"
         ALERTAS_NUEVAS+="- 🔄 *Reinicio detectado:* El nodo \`$NODE_ALIAS\` arrancó hace \`${UPTIME_NODO}s\`\n"
@@ -97,7 +104,6 @@ for CTID in "${LXC_CRITICOS[@]}"; do
 
     if [ "$ESTADO_CT" = "running" ]; then
         evaluar_estado "LXC_${CTID}" "OK" "" "🟢 LXC encendido de nuevo: \`$NOMBRE_CT\` (ID: \`$CTID\`)"
-        # Comprueba si el contenedor se reinició hace menos de 10 minutos
         UPTIME_CT=$(pct exec "$CTID" -- awk '{print int($1)}' /proc/uptime 2>/dev/null)
         if [ -n "$UPTIME_CT" ] && [ "$UPTIME_CT" -lt "$MIN_UPTIME_SEG" ]; then
             CLAVE_CT_BOOT="BOOT_LXC_${CTID}_$(date +%Y%m%d%H)"
@@ -108,7 +114,7 @@ for CTID in "${LXC_CRITICOS[@]}"; do
             fi
         fi
     else
-        ESTADO_TXT=${ESTADO_CT:-"no encontrado"}
+        ESTADO_TXT=$(traducir_estado "$ESTADO_CT")
         evaluar_estado "LXC_${CTID}" "FAIL" "🛑 LXC detenido/apagado: \`$NOMBRE_CT\` (ID: \`$CTID\` | Estado: \`$ESTADO_TXT\`)" ""
     fi
 done
@@ -122,7 +128,7 @@ for VMID in "${VMS_CRITICAS[@]}"; do
     if [ "$ESTADO_VM" = "running" ]; then
         evaluar_estado "VM_${VMID}" "OK" "" "🟢 VM encendida de nuevo: \`$NOMBRE_VM\` (ID: \`$VMID\`)"
     else
-        ESTADO_TXT=${ESTADO_VM:-"no encontrada"}
+        ESTADO_TXT=$(traducir_estado "$ESTADO_VM")
         evaluar_estado "VM_${VMID}" "FAIL" "🛑 VM detenida/apagada: \`$NOMBRE_VM\` (ID: \`$VMID\` | Estado: \`$ESTADO_TXT\`)" ""
     fi
 done
@@ -169,10 +175,10 @@ FECHA=$(date "+%Y-%m-%d %H:%M:%S")
 
 if [ -n "$ALERTAS_NUEVAS" ]; then
     PAYLOAD_ALERTA="🚨 *ALERTA DE INFRAESTRUCTURA* (\`$NODE_ALIAS\`)\n📅 *Fecha:* \`$FECHA\`\n\n*Nuevas incidencias detectadas:*\n$ALERTAS_NUEVAS"
-    enviar_telegram "$PAYLOAD_ALERTA"
+    enviar_alerta "$PAYLOAD_ALERTA"
 fi
 
 if [ -n "$RECUPERACIONES" ]; then
     PAYLOAD_OK="✅ *INCIDENCIA RESUELTA* (\`$NODE_ALIAS\`)\n📅 *Fecha:* \`$FECHA\`\n\n*Servicios/recursos recuperados:*\n$RECUPERACIONES"
-    enviar_telegram "$PAYLOAD_OK"
+    enviar_alerta "$PAYLOAD_OK"
 fi
