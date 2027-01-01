@@ -137,3 +137,22 @@ Al intentar instalar aplicaciones y videojuegos de gran tamaño (>100 GB) direct
    New-NetQosPolicy -Name "ThrottleInstaller" -AppPathNameMatchCondition "Launcher.exe" -ThrottleRateActionBitsPerSecond 67108864
    ```
 
+## 🤖 Implementación de IA y Automatizaciones (Pendiente)
+
+Esta sección detalla las integraciones de inteligencia artificial y los flujos automatizados que quedan por definir y desarrollar en el proyecto:
+
+### 🧠 Inteligencia Artificial (IA)
+- [ ] **Definición de funcionalidades:** Establecer los casos de uso concretos (ej. clasificación, análisis de datos, generación de texto o asistencia inteligente).
+- [ ] **Selección de modelo / API:** Elegir el proveedor más adecuado (ej. Google Gemini, OpenAI, Anthropic o modelos locales) y configurar la `API_KEY` en el archivo `.env`.
+- [ ] **Ingeniería de Prompts y contexto:** Diseñar las instrucciones del sistema (*system prompts*) y asegurar formatos de salida estructurados (ej. JSON) para que la app pueda procesarlos.
+
+### ⚙️ Automatizaciones
+- [ ] **Mapeo de flujos de trabajo (*Workflows*):** Definir qué eventos o disparadores (*triggers*) iniciarán cada proceso automático y qué acciones ejecutarán.
+- [ ] **Herramientas / Motor de automatización:** Decidir si se implementará mediante código propio (cron jobs, webhooks, colas de tareas) o plataformas externas (ej. n8n, Make, Zapier).
+- [ ] **Conexión con servicios externos:** Configurar los *webhooks* y credenciales necesarias para conectar con APIs de terceros (correos, bases de datos, notificaciones, CRM, etc.).
+
+### 🛡️ Transversal (Control y Seguridad)
+- [ ] **Manejo de errores y reintentos:** Implementar registros (*logs*), alertas de fallo y políticas de reintento si una automatización o llamada a la IA falla.
+- [ ] **Límites y costes:** Establecer controles de consumo (*rate limits*) para evitar ejecuciones en bucle o gastos inesperados en las APIs.
+
+
