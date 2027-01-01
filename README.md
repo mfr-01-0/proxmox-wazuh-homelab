@@ -95,7 +95,7 @@ Para evitar que vuelvan a acumularse vulnerabilidades críticas entre revisiones
 * **Instalación autónoma de parches:** Cada vez que los repositorios oficiales de seguridad de Debian (`Debian-Security`) o Proxmox publican un parche nuevo, el sistema lo descarga e instala automáticamente en segundo plano sin intervención manual.
 * **Cierre automático en SIEM:** Tras aplicarse el parche, *Syscollector* actualiza el inventario del agente y cierra automáticamente las alertas de CVEs en el dashboard de Wazuh.
 
-### 🔔 Sistema de Vigilancia y Alertas por Bot de Telegram (`vigia_proxmox.sh`)
+### 🔔 Sistema de Vigilancia y Alertas por Bot de Telegram 
 Como capa adicional de observabilidad fuera de banda, un script automatizado supervisa la disponibilidad de servicios críticos (`pvedaemon`, `pveproxy`, `wazuh-agent`, `suricata`, `auditd`), temperaturas y umbrales del almacenamiento híbrido (SSD/HDD), enviando notificaciones instantáneas vía **Bot de Telegram** al dispositivo móvil y a la estación Arch Linux:
 
 ### 1. Alerta de Integridad de Archivos (Wazuh SIEM - `custom-telegram`)
