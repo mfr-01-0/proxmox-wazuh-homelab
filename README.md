@@ -107,7 +107,7 @@ Al intentar instalar aplicaciones y videojuegos de gran tamaño (>100 GB) direct
    * Aplicación de políticas de calidad de servicio (**NetQoS**) mediante PowerShell para limitar la tasa de descarga a la capacidad sostenida de escritura aleatoria del HDD (8 MB/s), eliminando por completo los *timeouts* de red:
    ```powershell
    New-NetQosPolicy -Name "ThrottleInstaller" -AppPathNameMatchCondition "Launcher.exe" -ThrottleRateActionBitsPerSecond 67108864
-   ```
+   `````
 
 ---
 **Ejemplo del bot de telegram**
@@ -119,9 +119,3 @@ Incidencias detectadas:
 - 🔴 Servicio caído: wazuh-agent
 - ⚠️ Almacenamiento HDD (NAS) al 92% (Umbral: 90%)
 - 🔥 Temperatura CPU elevada: 82°C (Umbral: 80°C)
-
-
-## 🚀 4. Próximos Pasos (Roadmap)
-- [ ] Ejecutar escenarios de explotación en el **LXC Vulhub** y documentar las reglas de detección y alertas generadas en **Wazuh SIEM** (*Purple Team*).
-- [ ] Aislar el contenedor **Vulhub** en una VLAN dedicada sin acceso al segmento de gestión de Proxmox ni al NAS.
-- [ ] Automatizar el montaje del disco virtual `.vhdx` al inicio de sesión en Windows mediante una tarea programada.
