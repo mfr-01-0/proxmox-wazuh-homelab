@@ -115,6 +115,29 @@ Como capa adicional de observabilidad fuera de banda, un script automatizado sup
 > > PermitRootLogin yes
 > ```
 
+### ⚙️ Despliegue y Automatización (`vigia_proxmox.sh`)
+
+1. **Crear el script y asignar permisos restrictivos** (para proteger el token de Telegram):
+   ```bash
+   nano /usr/local/bin/vigia_proxmox.sh
+   chmod 700 /usr/local/bin/vigia_proxmox.sh
+   chown root:root /usr/local/bin/vigia_proxmox.sh
+   ```
+
+2. **Asegurar el `PATH` completo en el inicio del script** (imprescindible para que `cron` encuentre los binarios `pct`, `qm` y `lxc-info` de Proxmox):
+   ```bash
+   PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+   ```
+
+3. **Programar la ejecución automática en el `crontab` de `root`** (cada 1 minuto para alertas prácticamente instantáneas, o `*/5 * * * *` para cada 5 minutos):
+   ```bash
+   (crontab -l 2>/dev/null; echo "* * * * * /usr/local/bin/vigia_proxmox.sh") | crontab -
+   ```
+
+4. **Verificar que la tarea está activa:**
+   ```bash
+   crontab -l
+   ```
 
 ### 2. Alerta de Infraestructura, LXC/VMs y Recursos (`vigia_proxmox.sh`)
 
