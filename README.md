@@ -98,7 +98,26 @@ Para evitar que vuelvan a acumularse vulnerabilidades críticas entre revisiones
 ### 🔔 Sistema de Vigilancia y Alertas por Bot de Telegram (`vigia_proxmox.sh`)
 Como capa adicional de observabilidad fuera de banda, un script automatizado supervisa la disponibilidad de servicios críticos (`pvedaemon`, `pveproxy`, `wazuh-agent`, `suricata`, `auditd`), temperaturas y umbrales del almacenamiento híbrido (SSD/HDD), enviando notificaciones instantáneas vía **Bot de Telegram** al dispositivo móvil y a la estación Arch Linux:
 
-```text
+### 1. Alerta de Integridad de Archivos (Wazuh SIEM - `custom-telegram`)
+
+> 🚨 **ALERTA WAZUH SIEM**  
+> 💻 **Máquina:** `legion-proxmox`  
+> ⚠️ **Nivel:** `7` | **Regla:** `550`  
+> 🌐 **IP Origen:** `192.168.0.200`  
+> 📋 **Detalle:** Integrity checksum changed.  
+> 📄 **Archivo:** `/etc/ssh/sshd_config`  
+> ⚙️ **Modo:** `tiempo real`  
+> 🕒 **Modificado:** `2027-01-01 20:08:00`  
+> 🔄 **Cambios:** `tamaño, permisos, usuario propietario (UID), MD5, SHA256, fecha de modificación`  
+> 📝 **Diferencias:**
+> ```diff
+> < PermitRootLogin no
+> > PermitRootLogin yes
+> ```
+
+
+### 2. Alerta de Salud e Infraestructura (`vigia_proxmox.sh`)
+
 🚨 ALERTA DE INFRAESTRUCTURA [proxmox-node-01] 🚨
 📅 Fecha: 2027-01-01 00:45:00
 
