@@ -1,14 +1,14 @@
 # proxmox-wazuh-homelab
 Arquitectura de laboratorio doméstico con Proxmox VE, Wazuh SIEM, LXC NAS y Vulhub
-# 🖥️ Homelab Infrastructure: Proxmox VE, Wazuh SIEM (Debian 13), LXC NAS & Vulhub Lab
+# 🖥️ Homelab Infrastructure: Proxmox VE, Wazuh SIEM, Tailscale Mesh, LXC NAS & Vulhub
 
 Este repositorio documenta la arquitectura, despliegue, bastionado (*hardening*) y resolución de cuellos de botella de mi laboratorio doméstico de ciberseguridad y sistemas virtualizado sobre **Proxmox VE**.
 
-El entorno combina infraestructura defensiva (**Blue Team** mediante **Wazuh SIEM/XDR** monitorizando el 100 % de los activos) con un laboratorio de pruebas ofensivas (**Red Team / Pentesting** basado en **Vulhub**), optimizado bajo una arquitectura de almacenamiento híbrido.
+El entorno combina infraestructura defensiva (**Blue Team** mediante **Wazuh SIEM/XDR** monitorizando el 100 % de los activos y parcheo automático continuo), acceso remoto cifrado *Zero-Trust* mediante **Tailscale**, y un laboratorio de pruebas ofensivas (**Red Team / Pentesting** basado en **Vulhub**), optimizado bajo una arquitectura de almacenamiento híbrido.
 
 ---
 
-## 🏗️ 1. Arquitectura del Sistema
+## 🏗️ 1. Arquitectura del Sistema y Red
 
 El servidor anfitrión ejecuta **Proxmox VE (basado en Debian 13 / Trixie)** separando las cargas de trabajo críticas de cómputo del almacenamiento masivo. **Todos los activos (Host, VMs y contenedores LXC) cuentan con `wazuh-agent` instalado** reportando telemetría en tiempo real al servidor central.
 
@@ -16,7 +16,7 @@ El servidor anfitrión ejecuta **Proxmox VE (basado en Debian 13 / Trixie)** sep
 +-----------------------------------------------------------------------------+
 
 |                        HOST: Proxmox VE (Debian 13)                         |
-|                       [ wazuh-agent + Syscollector ]                        |
+|                 [ wazuh-agent + Syscollector + Tailscale ]                  |
 |                                                                             |
 |  +---------------------------------------+   +---------------------------+  |
 |  |       Almacenamiento Rápido (SSD)     |   | Almacenamiento Masivo(HDD)|  |
@@ -37,48 +37,65 @@ El servidor anfitrión ejecuta **Proxmox VE (basado en Debian 13 / Trixie)** sep
 |  |  | [ wazuh-agent ]                 |  |                                  |
 |  |  +---------------------------------+  |                                  |
 |  +---------------------------------------+                                  |
-+--------------------------------------|--------------------------------------+
-                                       | Red Local (192.168.X.X)
-                                       v
-+-----------------------------------------------------------------------------+
++-------------------|-----------------------------------|---------------------+
 
-|                       CLIENTE: Windows Workstation                          |
-|  - Unidad de red mapeada (SMB) + Disco Virtual VHDX montado en NTFS         |
-|  - Control de ancho de banda (QoS) para cargas pesadas                      |
-|  - Máquina atacante / análisis                                              |
-+-----------------------------------------------------------------------------+
+                    | Red Local (192.168.X.X)           | Red Mesh Cifrada
+                    v                                   | (Tailscale VPN)
++-----------------------------------+                   |
+
+|   CLIENTE LOCAL: Windows PC       |                   v
+| - Unidad SMB + VHDX en NTFS       |   +-----------------------------------+
+| - Control QoS (NetQoS)            |   |    ACCESO REMOTO Y ADMINISTRACIÓN |
+|                                   |   |                                   |
++-----------------------------------+   |  +-----------------------------+  |
+
+                                        |  | Estación Arch Linux         |  |
+                                        |  | (Auditoría / Pentesting /   |  |
+                                        |  |  Administración SSH)        |  |
+                                        |  +-----------------------------+  |
+                                        |  +-----------------------------+  |
+                                        |  | Dispositivo Móvil (Android/ |  |
+                                        |  | iOS) - Gestión y Alertas    |  |
+                                        |  +-----------------------------+  |
+                                        +-----------------------------------+
 ```
 
 ### Especificaciones de Diseño e Inventario
+* **Acceso Remoto Zero-Trust (Tailscale):** Interconexión cifrada mediante WireGuard entre el nodo Proxmox, la estación **Arch Linux** y el **dispositivo móvil**, permitiendo administrar el servidor por SSH, consultar el dashboard de Wazuh y recibir alertas críticas desde cualquier ubicación sin abrir puertos en el router (*Zero Port Forwarding*).
+* **Estación Arch Linux:** Entorno principal en Linux utilizado para administración remota, ejecución de scripts de monitorización y lanzamiento de pruebas de penetración contra el laboratorio Vulhub.
 * **Monitorización Integral (`wazuh-agent`):** Cobertura total de visibilidad, detección de intrusiones (HIDS), integridad de archivos (FIM) y escaneo de vulnerabilidades en el nodo Proxmox, las máquinas virtuales y los contenedores LXC.
-* **VM Centralizada — Wazuh SIEM (Debian 13):** Máquina virtual dedicada sobre SSD que aloja el *stack* completo de Wazuh (Manager, Indexer y Dashboard) recibiendo eventos y logs de toda la infraestructura.
+* **VM Centralizada — Wazuh SIEM (Debian 13):** Máquina virtual dedicada sobre SSD que aloja el *stack* completo de Wazuh (Manager, Indexer y Dashboard).
 * **LXC — Laboratorio Vulhub:** Contenedor ligero desplegado sobre SSD con entornos vulnerables preconfigurados para practicar explotación de CVEs reales mientras se analizan las alertas generadas en el SIEM (enfoque *Purple Team*).
 * **LXC — Servidor NAS (Samba/SMB):** Contenedor ligero en SSD con un punto de montaje vinculado a un **HDD** de alta capacidad para almacenamiento masivo.
 
 ---
 
-## 🛡️ 2. Auditoría de Seguridad y Remediación con Wazuh
+## 🛡️ 2. Auditoría de Seguridad, Parcheo Automático y Monitorización
 
+### Diagnóstico Inicial y Remediación con Wazuh
 Tras desplegar `wazuh-agent` en el host Proxmox, las VMs y los contenedores LXC, el módulo *Vulnerability Detection* reportó en el nodo anfitrión un total de **241 vulnerabilidades** (47 Críticas, 64 Altas, 115 Medias y 15 Bajas).
 
-### Diagnóstico Técnico
 * **Análisis de superficie de ataque:** El 100 % de las alertas críticas del nodo se concentraban en librerías internas de **Perl** (`libtemplate-perl`, `perl-base`, `libjson-xs-perl`), componentes esenciales sobre los que corre la API y la interfaz web de Proxmox (`pvedaemon` y `pveproxy`).
 * **Riesgo de escalada local:** Se identificaron vulnerabilidades de severidad alta en `rsyslog` y `criu` con potencial de escalada de privilegios o escape de contenedor.
-* **Falsos positivos de backports:** Se verificó que los escáneres de paquetes pueden marcar versiones base de Debian 13 Trixie (`+deb13u1`) como vulnerables hasta que se sincronizan los inventarios tras aplicar parches retroportados.
+* **Remediación aplicada:** Actualización integral de paquetes (`apt update && apt full-upgrade -y`), recarga de servicios en memoria (`systemctl restart pvedaemon pveproxy`) y sincronización forzada del inventario de paquetes (`systemctl restart wazuh-agent`).
 
-### Acciones de Remediación Aplicadas (Host, VMs y LXCs)
-1. **Sincronización de repositorios y parcheo integral en toda la flota:**
-   ```bash
-   apt update && apt full-upgrade -y
-   ```
-2. **Recarga de librerías en memoria:** Reinicio controlado de los demonios principales de Proxmox y reinicio de instancias para evitar que procesos activos siguieran ejecutando binarios antiguos:
-   ```bash
-   systemctl restart pvedaemon pveproxy
-   ```
-3. **Forzado de inventario en SIEM:** Reinicio de `wazuh-agent` en el nodo e invitados para actualizar la base de datos de paquetes (*Syscollector*) y confirmar la mitigación:
-   ```bash
-   systemctl restart wazuh-agent
-   ```
+### Parcheo Automático Continuo (`unattended-upgrades`)
+Para evitar que vuelvan a acumularse vulnerabilidades críticas entre revisiones manuales, toda la infraestructura cuenta con **`unattended-upgrades`** activo:
+* **Instalación autónoma de parches:** Cada vez que los repositorios oficiales de seguridad de Debian (`Debian-Security`) o Proxmox publican un parche nuevo, el sistema lo descarga e instala automáticamente en segundo plano sin intervención manual.
+* **Cierre automático en SIEM:** Tras aplicarse el parche, *Syscollector* actualiza el inventario del agente y cierra automáticamente las alertas de CVEs en el dashboard de Wazuh.
+
+### 🔔 Sistema de Vigilancia y Alertas por Bot de Telegram (`vigia_proxmox.sh`)
+Como capa adicional de observabilidad fuera de banda, un script automatizado supervisa la disponibilidad de servicios críticos (`pvedaemon`, `pveproxy`, `wazuh-agent`), temperaturas y umbrales del almacenamiento híbrido (SSD/HDD), enviando notificaciones instantáneas vía **Bot de Telegram** al dispositivo móvil y a la estación Arch Linux:
+
+```text
+🚨 ALERTA DE INFRAESTRUCTURA [proxmox-node-01] 🚨
+📅 Fecha: 2027-01-01 00:45:00
+
+Incidencias detectadas:
+- 🔴 Servicio caído: wazuh-agent
+- ⚠️ Almacenamiento HDD (NAS) al 92% (Umbral: 90%)
+- 🔥 Temperatura CPU elevada: 82°C (Umbral: 80°C)
+```
 
 ---
 
@@ -106,16 +123,4 @@ Al intentar instalar aplicaciones y videojuegos de gran tamaño (>100 GB) direct
    * Habilitación de la caché de escritura en el controlador del disco virtual en Windows.
    * Aplicación de políticas de calidad de servicio (**NetQoS**) mediante PowerShell para limitar la tasa de descarga a la capacidad sostenida de escritura aleatoria del HDD (8 MB/s), eliminando por completo los *timeouts* de red:
    ```powershell
-   New-NetQosPolicy -Name "ThrottleInstaller" -AppPathNameMatchCondition "Launcher.exe" -ThrottleRateActionBitsPerSecond 67108864
-   `````
 
----
-**Ejemplo del bot de telegram**
----
-🚨 ALERTA DE INFRAESTRUCTURA [proxmox-node-01] 🚨
-📅 Fecha: 2027-01-01 00:45:00
-
-Incidencias detectadas:
-- 🔴 Servicio caído: wazuh-agent
-- ⚠️ Almacenamiento HDD (NAS) al 92% (Umbral: 90%)
-- 🔥 Temperatura CPU elevada: 82°C (Umbral: 80°C)
