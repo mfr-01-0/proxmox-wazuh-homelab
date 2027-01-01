@@ -118,14 +118,12 @@ Como capa adicional de observabilidad fuera de banda, un script automatizado sup
 
 ### 2. Alerta de Salud e Infraestructura (`vigia_proxmox.sh`)
 
-🚨 ALERTA DE INFRAESTRUCTURA [proxmox-node-01] 🚨
-📅 Fecha: 2027-01-01 00:45:00
-
-Incidencias detectadas:
-- 🔴 Servicio caído: wazuh-agent
-- ⚠️ Almacenamiento HDD (NAS) al 92% (Umbral: 90%)
-- 🔥 Temperatura CPU elevada: 82°C (Umbral: 80°C)
-```
+> 🚨 **ALERTA DE INFRAESTRUCTURA** (`legion-proxmox`)  
+> 📅 **Fecha:** `2027-01-01 20:08:00`  
+>  
+> **Incidencias detectadas:**  
+> - ⚠️ Memoria RAM al **92%** (Umbral: 90%)  
+> - 🔥 Temperatura CPU elevada: **83°C** (Umbral: 80°C)
 
 ---
 
