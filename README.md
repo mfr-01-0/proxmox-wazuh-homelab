@@ -110,6 +110,14 @@ Al intentar instalar aplicaciones y videojuegos de gran tamaño (>100 GB) direct
    ```
 
 ---
+**Ejemplo del bot de telegram**
+🚨 ALERTA DE INFRAESTRUCTURA [proxmox-node-01] 🚨
+📅 Fecha: 2027-01-01 00:45:00
+
+Incidencias detectadas:
+- 🔴 Servicio caído: wazuh-agent
+- ⚠️ Almacenamiento HDD (NAS) al 92% (Umbral: 90%)
+- 🔥 Temperatura CPU elevada: 82°C (Umbral: 80°C)
 
 
 ## 🚀 4. Próximos Pasos (Roadmap)
